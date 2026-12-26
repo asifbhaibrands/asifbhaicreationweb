@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "create-owner": "tsx scripts/create-owner.ts",
-    "test:chat": "tsx scripts/test-chat-classifier.ts"
+    "test:chat": "tsx scripts/test-chat-classifier.ts",
+    "test:realtime": "tsx scripts/test-chat-realtime.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

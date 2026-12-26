@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/admin/icons';
 import { getBrowserSupabase } from '@/lib/supabase/client';
 import type { StaffNotification } from '@/lib/chat/types';
+import { notificationFrom } from '@/lib/chat/realtime';
 
 const COLS = 'id,recipient_id,type,conversation_id,title,body,read_at,created_at';
 
@@ -12,11 +13,14 @@ export function NotificationsBell({ userId }: { userId: string }) {
   const supabase = useMemo(() => getBrowserSupabase(), []);
   const [items, setItems] = useState<StaffNotification[]>([]);
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('staff_notifications').select(COLS).eq('recipient_id', userId).order('created_at', { ascending: false }).limit(15);
-    if (data) setItems(data as StaffNotification[]);
+    const { data, error } = await supabase.from('staff_notifications').select(COLS).eq('recipient_id', userId).order('created_at', { ascending: false }).limit(15);
+    setFailed(Boolean(error));
+    if (error) console.error('[notifications] load failed', error.code, error.message);
+    else setItems((data ?? []) as StaffNotification[]);
   }, [supabase, userId]);
 
   useEffect(() => {
@@ -27,8 +31,14 @@ export function NotificationsBell({ userId }: { userId: string }) {
       await supabase.realtime.setAuth();
       if (dead) return;
       ch = supabase.channel(`notif-${userId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_notifications', filter: `recipient_id=eq.${userId}` }, (p) => setItems((l) => [p.new as StaffNotification, ...l].slice(0, 15)))
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'staff_notifications', filter: `recipient_id=eq.${userId}` }, (p) => setItems((l) => l.map((n) => (n.id === (p.new as StaffNotification).id ? (p.new as StaffNotification) : n))))
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_notifications', filter: `recipient_id=eq.${userId}` }, (p) => {
+          const n = notificationFrom(p);
+          if (n) setItems((l) => [n, ...l.filter((x) => x.id !== n.id)].slice(0, 15));
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'staff_notifications', filter: `recipient_id=eq.${userId}` }, (p) => {
+          const n = notificationFrom(p);
+          if (n) setItems((l) => l.map((x) => (x.id === n.id ? n : x)));
+        })
         .subscribe();
     })();
     return () => { dead = true; if (ch) supabase.removeChannel(ch); };
@@ -47,7 +57,11 @@ export function NotificationsBell({ userId }: { userId: string }) {
     if (!ids.length) return;
     const now = new Date().toISOString();
     setItems((l) => l.map((n) => (ids.includes(n.id) ? { ...n, read_at: now } : n)));
-    await supabase.from('staff_notifications').update({ read_at: now }).in('id', ids).eq('recipient_id', userId);
+    const { error } = await supabase.from('staff_notifications').update({ read_at: now }).in('id', ids).eq('recipient_id', userId);
+    if (error) {
+      console.error('[notifications] mark read failed', error.code, error.message);
+      void load(); // show what the database really holds
+    }
   };
 
   return (
@@ -63,7 +77,8 @@ export function NotificationsBell({ userId }: { userId: string }) {
             {unread > 0 && <button type="button" className="text-xs underline" onClick={() => markRead(items.filter((n) => !n.read_at).map((n) => n.id))}>Mark all read</button>}
           </div>
           <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
-            {items.length === 0 && <li className="px-4 py-6 text-center text-sm text-stone-500">No notifications yet.</li>}
+            {failed && <li role="alert" className="px-4 py-3 text-center text-sm text-danger">Notifications could not be loaded. <button type="button" className="underline" onClick={() => void load()}>Retry</button></li>}
+            {!failed && items.length === 0 && <li className="px-4 py-6 text-center text-sm text-stone-500">No notifications yet.</li>}
             {items.map((n) => (
               <li key={n.id}>
                 <Link href={n.conversation_id ? `/admin/chats?c=${n.conversation_id}` : '/admin/chats'} onClick={() => { void markRead([n.id]); setOpen(false); }} className={`block px-4 py-3 hover:bg-stone-50 ${n.read_at ? '' : 'bg-stone-50'}`}>

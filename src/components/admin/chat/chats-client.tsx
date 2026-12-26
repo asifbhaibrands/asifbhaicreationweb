@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getBrowserSupabase } from '@/lib/supabase/client';
-import { Badge, EmptyState, type Tone } from '@/components/ui/feedback';
+import { Alert, Badge, EmptyState } from '@/components/ui/feedback';
+import { statusView } from '@/lib/chat/status';
+import { mergeConversation, messageFrom } from '@/lib/chat/realtime';
 import { MAX_MESSAGE_LENGTH, type ChatConversation, type ChatEvent, type ChatMessage } from '@/lib/chat/types';
 
 type Filter = 'all' | 'human' | 'waiting' | 'unread' | 'resolved' | 'mine';
@@ -10,9 +12,6 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'waiting', label: 'Waiting' }, { key: 'human', label: 'With staff' },
   { key: 'unread', label: 'Unread' }, { key: 'mine', label: 'Mine' }, { key: 'resolved', label: 'Resolved' },
 ];
-const STATUS: Record<ChatConversation['status'], { label: string; tone: Tone }> = {
-  ai: { label: 'AI', tone: 'neutral' }, waiting_human: { label: 'Waiting', tone: 'warning' }, human: { label: 'Human', tone: 'info' }, resolved: { label: 'Resolved', tone: 'success' },
-};
 interface Ctx {
   customer: { registered: boolean; name: string | null; email: string | null; phone: string | null; blocked: boolean };
   events: ChatEvent[]; orders: { id: string; order_number: string; status: string; payment_status: string; total: number; currency: string; placed_at: string }[] | null;
@@ -64,12 +63,11 @@ export function ChatsClient({ me, perms, initial, initialSelected }: {
       ch = supabase.channel('admin-inbox')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, (p) => {
           if (p.eventType === 'DELETE') return;
-          const row = p.new as ChatConversation;
-          setConvs((l) => { const rest = l.filter((c) => c.id !== row.id); return [{ ...(l.find((c) => c.id === row.id) ?? {}), ...row } as ChatConversation, ...rest].sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)); });
+          setConvs((l) => mergeConversation(l, p));
         })
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_messages' }, (p) => {
-          const m = p.new as ChatMessage;
-          if (m.conversation_id === selectedRef.current) {
+          const m = messageFrom(p);
+          if (m && m.conversation_id === selectedRef.current) {
             setMessages((l) => (l.some((x) => x.id === m.id) ? l : [...l, m]));
             if (m.sender_type === 'customer') setTyping(false);
           }
@@ -81,12 +79,16 @@ export function ChatsClient({ me, perms, initial, initialSelected }: {
 
   const loadThread = useCallback(async (id: string) => {
     setMessages([]); setCtx(null); setErr(null); setTyping(false);
-    const [{ data }, res] = await Promise.all([
+    const [{ data, error }, res] = await Promise.all([
       supabase.from('conversation_messages').select('id,conversation_id,sender_type,sender_id,sender_name,body,metadata,created_at').eq('conversation_id', id).order('created_at').limit(500),
       fetch(`/api/chat/staff/context?conversationId=${id}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
     if (selectedRef.current !== id) return;
     setMessages((data ?? []) as ChatMessage[]); setCtx(res);
+    if (error) {
+      console.error('[chats] messages failed to load', error.code, error.message);
+      setErr('Messages could not be loaded.');
+    }
     void supabase.rpc('mark_conversation_read', { p_conversation: id, p_as: 'staff' });
     setConvs((l) => l.map((c) => (c.id === id ? { ...c, unread_for_staff: 0 } : c)));
   }, [supabase]);
@@ -173,7 +175,7 @@ export function ChatsClient({ me, perms, initial, initialSelected }: {
                 </div>
                 <p className="mt-0.5 truncate text-xs text-stone-500">{c.last_message_preview ?? 'No messages yet'}</p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <Badge tone={STATUS[c.status].tone}>{STATUS[c.status].label}</Badge>
+                  <Badge tone={statusView(c.status).tone}>{statusView(c.status).label}</Badge>
                   {c.assigned_to === me && <span className="text-[10px] uppercase tracking-wider2 text-stone-500">Mine</span>}
                   {c.unread_for_staff > 0 && <span className="ml-auto rounded-full bg-ink px-1.5 text-[10px] text-paper">{c.unread_for_staff}</span>}
                 </div>
@@ -191,7 +193,7 @@ export function ChatsClient({ me, perms, initial, initialSelected }: {
               <button type="button" className="btn-ghost btn-sm lg:hidden" onClick={() => setSelected(null)}>Back</button>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{ctx?.customer.name || conv.customer_name || conv.customer_email || 'Guest customer'}</p>
-                <p className="text-xs text-stone-500">{STATUS[conv.status].label}{ctx?.assigneeName ? ` · ${conv.assigned_to === me ? 'you' : ctx.assigneeName}` : ''}</p>
+                <p className="text-xs text-stone-500">{statusView(conv.status).label}{ctx?.assigneeName ? ` · ${conv.assigned_to === me ? 'you' : ctx.assigneeName}` : ''}</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {canClaim && <button type="button" className="btn-outline btn-sm" disabled={busy} onClick={() => act('claim')}>{conv.assigned_to ? 'Take over' : 'Claim'}</button>}
