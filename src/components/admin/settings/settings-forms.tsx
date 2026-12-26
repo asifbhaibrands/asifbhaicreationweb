@@ -55,15 +55,23 @@ export function GeneralForm({ initial }: { initial: BusinessSettings['general'] 
 
 export function AddressForm({ initial }: { initial: BusinessSettings['address'] }) {
   const { d, set, errors, pending, save } = useSection('address', initial);
+  // keep what is typed as text ("-", "24.") and let the server validate and convert it
+  const coord = (k: 'latitude' | 'longitude', v: string) => set(k, (v === '' ? null : v) as unknown as number | null);
   return (
     <Shell errors={errors} pending={pending} onSave={save}>
+      <p className="text-sm text-stone-500">Shown in the website footer and on the Contact page. To hide it, clear the address, city, map link and coordinates, then save.</p>
+      <Field label="Complete address" htmlFor="a-ad" error={errors.address_line}><Textarea id="a-ad" rows={3} maxLength={300} value={d.address_line} onChange={(e) => set('address_line', e.target.value)} /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Country" htmlFor="a-co"><Input id="a-co" value={d.country} onChange={(e) => set('country', e.target.value)} /></Field>
-        <Field label="Province" htmlFor="a-pr"><Input id="a-pr" value={d.province} onChange={(e) => set('province', e.target.value)} /></Field>
-        <Field label="City" htmlFor="a-ci"><Input id="a-ci" value={d.city} onChange={(e) => set('city', e.target.value)} /></Field>
-        <Field label="Postal code" htmlFor="a-pc"><Input id="a-pc" value={d.postal_code} onChange={(e) => set('postal_code', e.target.value)} /></Field>
+        <Field label="City" htmlFor="a-ci" error={errors.city}><Input id="a-ci" value={d.city} onChange={(e) => set('city', e.target.value)} /></Field>
+        <Field label="Province" htmlFor="a-pr" error={errors.province}><Input id="a-pr" value={d.province} onChange={(e) => set('province', e.target.value)} /></Field>
+        <Field label="Postal code" htmlFor="a-pc" error={errors.postal_code}><Input id="a-pc" value={d.postal_code} onChange={(e) => set('postal_code', e.target.value)} /></Field>
+        <Field label="Country" htmlFor="a-co" error={errors.country}><Input id="a-co" value={d.country} onChange={(e) => set('country', e.target.value)} /></Field>
       </div>
-      <Field label="Complete address" htmlFor="a-ad" error={errors.address_line}><Textarea id="a-ad" rows={3} value={d.address_line} onChange={(e) => set('address_line', e.target.value)} /></Field>
+      <Field label="Google Maps link" htmlFor="a-mu" hint="In Google Maps choose Share, then Copy link" error={errors.google_maps_url}><Input id="a-mu" type="url" inputMode="url" value={d.google_maps_url} onChange={(e) => set('google_maps_url', e.target.value)} /></Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Latitude (optional)" htmlFor="a-la" error={errors.latitude}><Input id="a-la" inputMode="decimal" value={d.latitude ?? ''} onChange={(e) => coord('latitude', e.target.value)} /></Field>
+        <Field label="Longitude (optional)" htmlFor="a-lo" error={errors.longitude}><Input id="a-lo" inputMode="decimal" value={d.longitude ?? ''} onChange={(e) => coord('longitude', e.target.value)} /></Field>
+      </div>
     </Shell>
   );
 }

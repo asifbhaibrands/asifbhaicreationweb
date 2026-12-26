@@ -45,4 +45,4 @@ Other commands: `npm run typecheck`, `npm run build`, `npm run test:chat` (chat 
 | DEPLOYMENT.md | Vercel, domain, production checklist, adding a payment gateway |
 
 ## Demo images
-`public/seed/*` are the images from the original ZIP, used only as a fallback hero when the database has no banners. Their usage rights are unverified (see the original `IMAGE-LIST.txt`): replace them with your own photography through Admin → Banners before launch.
+`public/seed/*` are the images from the original ZIP. The homepage hero uses no images. Their usage rights are unverified (see the original `IMAGE-LIST.txt`): replace them with your own photography through Admin → Banners before launch.

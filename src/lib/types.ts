@@ -2,7 +2,10 @@
 
 export interface BusinessSettings {
   general: { business_name: string; boutique_name: string; description: string; email: string; phone: string; whatsapp: string };
-  address: { country: string; province: string; city: string; address_line: string; postal_code: string };
+  address: {
+    country: string; province: string; city: string; address_line: string; postal_code: string;
+    google_maps_url: string; latitude: number | null; longitude: number | null;
+  };
   branding: {
     logo_url: string; logo_public_id: string; footer_logo_url: string; footer_logo_public_id: string;
     favicon_url: string; favicon_public_id: string; primary_color: string; accent_color: string;

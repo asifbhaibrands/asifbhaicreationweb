@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isGoogleMapsUrl } from '../location';
 import { PERMISSIONS } from '@/lib/auth/permissions';
 
 /** Server-side validation for catalogue / content / settings / staff admin actions. */
@@ -144,7 +145,9 @@ export const bannerSchema = z
     ends_at: dateOrNull,
   })
   .superRefine((b, ctx) => {
-    if (!b.image) ctx.addIssue({ code: 'custom', path: ['image'], message: 'Upload a banner image' });
+    // the hero is text on a solid black background, so it needs a title rather than an image
+    if (b.placement === 'hero' && !b.title) ctx.addIssue({ code: 'custom', path: ['title'], message: 'Add a title' });
+    if (b.placement !== 'hero' && !b.image) ctx.addIssue({ code: 'custom', path: ['image'], message: 'Upload a banner image' });
     if (b.cta_label && !b.cta_url) ctx.addIssue({ code: 'custom', path: ['cta_url'], message: 'Add a link for the button' });
     if (b.starts_at && b.ends_at && Date.parse(b.ends_at) <= Date.parse(b.starts_at)) ctx.addIssue({ code: 'custom', path: ['ends_at'], message: 'End must be after start' });
   });
@@ -177,12 +180,26 @@ const imgUrl = z.string().trim().max(1000).refine((u) => u === '' || /^https:\/\
 const assetId = z.string().trim().max(300).refine((v) => v === '' || v.startsWith(ASSET_PREFIX), 'Invalid asset id');
 const hexColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use #RRGGBB');
 
+const coordinate = (limit: number) =>
+  z.preprocess(
+    (v) => (v === null || v === undefined || String(v).trim() === '' ? null : Number(v)),
+    z.number({ invalid_type_error: 'Must be a number' }).min(-limit, `Must be between -${limit} and ${limit}`).max(limit, `Must be between -${limit} and ${limit}`).nullable(),
+  );
+
 export const SETTINGS_SCHEMAS = {
   general: z.object({
     business_name: requiredText(120), boutique_name: requiredText(120), description: s(500),
     email: emailOrEmpty, phone: phoneOrEmpty, whatsapp: phoneOrEmpty,
   }),
-  address: z.object({ country: s(80), province: s(80), city: s(80), address_line: s(300), postal_code: s(20) }),
+  address: z.object({
+    country: s(80), province: s(80), city: s(80), address_line: s(300), postal_code: s(20),
+    google_maps_url: s(1000).refine((u) => u === '' || isGoogleMapsUrl(u), 'Paste a Google Maps link starting with https://'),
+    latitude: coordinate(90), longitude: coordinate(180),
+  }).superRefine((a, ctx) => {
+    if ((a.latitude === null) !== (a.longitude === null)) {
+      ctx.addIssue({ code: 'custom', path: [a.latitude === null ? 'latitude' : 'longitude'], message: 'Enter both latitude and longitude, or neither' });
+    }
+  }),
   branding: z.object({
     logo_url: imgUrl, logo_public_id: assetId, footer_logo_url: imgUrl, footer_logo_public_id: assetId,
     favicon_url: imgUrl, favicon_public_id: assetId, primary_color: hexColor, accent_color: hexColor,

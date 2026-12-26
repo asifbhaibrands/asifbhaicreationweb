@@ -29,23 +29,20 @@ export default async function HomePage() {
   const money = { currency: s.store.currency, locale: s.store.currency_locale, display: s.store.currency_display };
   const brand = s.general.business_name;
   const topCats = categories.filter((c) => !c.parent_id);
+  // text fields only: banner images are deliberately never sent to the hero
+  const heroSlides = heroes.filter((h) => h.title).map(({ id, eyebrow, title, subtitle, cta_label, cta_url }) => ({ id, eyebrow, title, subtitle, cta_label, cta_url }));
   const social = [['Instagram', s.social.instagram], ['Facebook', s.social.facebook], ['TikTok', s.social.tiktok], ['Pinterest', s.social.pinterest], ['YouTube', s.social.youtube]].filter(([, u]) => u);
 
   return (
     <>
-      {heroes.length > 0 ? (
-        <HeroBanners slides={heroes} />
+      {heroSlides.length > 0 ? (
+        <HeroBanners slides={heroSlides} />
       ) : (
-        // Brand fallback shown until the owner adds hero banners in Admin > Banners
-        <section className="relative aspect-[4/5] w-full overflow-hidden bg-stone-100 sm:aspect-[16/9]">
-          <BannerPicture src="/seed/hero-pakistani-formal-model.jpeg" alt={`${brand} - featured look`} priority />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/55 via-transparent to-transparent" />
-          <div className="container-page absolute inset-x-0 bottom-0 pb-10 text-paper sm:pb-16">
-            <h1 className="font-display text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{brand}</h1>
-            {s.general.description && <p className="mt-3 max-w-md text-sm sm:text-base">{s.general.description}</p>}
-            <Link href="/shop" className="mt-6 inline-block border-b border-paper pb-1 text-[12px] uppercase tracking-widest2 hover:opacity-60">Shop now</Link>
-          </div>
-        </section>
+        // Brand fallback shown until the owner adds hero text in Admin > Banners
+        <HeroBanners
+          slides={[{ id: 'brand', eyebrow: null, title: brand, subtitle: s.general.description || null, cta_label: 'Shop now', cta_url: '/shop' }]}
+          secondary={{ label: 'View collections', href: '/collections' }}
+        />
       )}
 
       {topCats.length > 0 && (

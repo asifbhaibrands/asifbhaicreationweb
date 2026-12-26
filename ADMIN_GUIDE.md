@@ -26,7 +26,7 @@
 
 ## Categories, collections, banners, content
 - **Categories / Collections**: image or banner, description, SEO fields, visibility, order. Add products to a collection with the product picker.
-- **Banners**: homepage hero / promo / editorial images with separate mobile image, text, button link, theme (light/dark text), schedule (start/end) and order.
+- **Banners**: homepage hero text (solid black background, no image), and promo / editorial images with separate mobile image, text, button link, theme (light/dark text), schedule (start/end) and order.
 - **Website content**: homepage headings, About, Contact, FAQ, footer, newsletter, announcement bar, default size guide.
 - Changes appear on the live site within about a minute.
 
@@ -55,7 +55,7 @@ Customers' reviews wait in *Reviews → Pending*. Approve to publish (product ra
 Real figures from your orders. **Revenue** = orders marked Paid; **Booked sales** = all non-cancelled orders (including unpaid COD). Use the date presets or a custom range.
 
 ## Business settings (owner)
-General info, address, branding (logo, favicon, colours), social links, store configuration (currency, shipping charge, free-shipping threshold, maintenance mode, payment methods), policies, SEO defaults. Everything you enter here is used across the whole site — don't retype it elsewhere. The *Integrations status* box shows which services are configured.
+General info, boutique location (address, Google Maps link, optional coordinates; shown in the footer and on the Contact page only once entered), branding (logo, favicon, colours), social links, store configuration (currency, shipping charge, free-shipping threshold, maintenance mode, payment methods), policies, SEO defaults. Everything you enter here is used across the whole site — don't retype it elsewhere. The *Integrations status* box shows which services are configured.
 
 ## Live chat (see CHATBOT_SETUP.md)
 *Live chats*: filter by waiting / mine / unread / resolved, **Take ownership**, reply in real time, **Assign/Transfer**, **Return to AI**, **Resolve/Reopen**. When a customer asks for a person, staff with chat permission get a notification (bell icon) and the AI stops answering until you hand the chat back.

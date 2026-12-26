@@ -11,12 +11,19 @@ export async function middleware(request: NextRequest) {
   const { response, user } = await updateSession(request);
   const { pathname } = request.nextUrl;
 
+  // A redirect is a new response: carry over any refreshed/cleared auth cookies, or the session is lost.
+  const redirectTo = (url: URL) => {
+    const redirected = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => redirected.cookies.set(cookie));
+    return redirected;
+  };
+
   const needsLogin = pathname.startsWith('/account') || pathname.startsWith('/checkout/pay');
   if (needsLogin && !user) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(url);
+    return redirectTo(url);
   }
 
   const isAdminArea = pathname.startsWith('/admin') && !pathname.startsWith('/admin/login');
@@ -24,7 +31,7 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/admin/login';
     url.search = `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(url);
+    return redirectTo(url);
   }
   return response;
 }

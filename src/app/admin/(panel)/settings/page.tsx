@@ -12,7 +12,7 @@ import { AddressForm, BrandingForm, GeneralForm, PoliciesForm, SeoForm, SocialFo
 export const metadata = { title: 'Business settings' };
 
 const TABS = [
-  ['general', 'General'], ['address', 'Address'], ['branding', 'Branding'], ['social', 'Social'], ['store', 'Store'], ['policies', 'Policies'], ['seo', 'SEO'],
+  ['general', 'General'], ['address', 'Boutique location'], ['branding', 'Branding'], ['social', 'Social'], ['store', 'Store'], ['policies', 'Policies'], ['seo', 'SEO'],
 ] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

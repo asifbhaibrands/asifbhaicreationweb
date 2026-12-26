@@ -5,7 +5,7 @@ import type { BusinessSettings } from './types';
 
 const FALLBACK: BusinessSettings = {
   general: { business_name: 'Asif Bhai Creation', boutique_name: 'Asif Bhai Creation', description: '', email: '', phone: '', whatsapp: '' },
-  address: { country: 'Pakistan', province: '', city: '', address_line: '', postal_code: '' },
+  address: { country: 'Pakistan', province: '', city: '', address_line: '', postal_code: '', google_maps_url: '', latitude: null, longitude: null },
   branding: {
     logo_url: '/brand/asif_bhai_creation_logo.png', logo_public_id: '', footer_logo_url: '/brand/asif_bhai_creation_logo.png', footer_logo_public_id: '',
     favicon_url: '', favicon_public_id: '', primary_color: '#0a0a0a', accent_color: '#8a6d3b',

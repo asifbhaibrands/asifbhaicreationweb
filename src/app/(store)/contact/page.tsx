@@ -1,5 +1,6 @@
 import { getContent, getSettings, whatsappLink } from '@/lib/settings';
 import { buildMetadata } from '@/lib/seo';
+import { boutiqueLocation } from '@/lib/location';
 
 export const revalidate = 300;
 type Contact = { headline?: string; intro?: string; hours?: string; map_embed_url?: string };
@@ -12,12 +13,19 @@ export const generateMetadata = async () => {
 export default async function ContactPage() {
   const [s, c] = await Promise.all([getSettings(), getContent<Contact>('contact')]);
   const wa = whatsappLink(s.general.whatsapp, `Hello ${s.general.business_name}, I have a question.`);
-  const addr = [s.address.address_line, s.address.city, s.address.province, s.address.postal_code, s.address.country].filter(Boolean).join(', ');
+  const location = boutiqueLocation(s.address);
   const rows: [string, React.ReactNode][] = [];
   if (s.general.phone) rows.push(['Phone', <a key="p" className="underline" href={`tel:${s.general.phone.replace(/\s/g, '')}`}>{s.general.phone}</a>]);
   if (wa) rows.push(['WhatsApp', <a key="w" className="underline" href={wa} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>]);
   if (s.general.email) rows.push(['Email', <a key="e" className="underline" href={`mailto:${s.general.email}`}>{s.general.email}</a>]);
-  if (addr) rows.push(['Visit', addr]);
+  if (location.configured) {
+    rows.push(['Visit', (
+      <span key="v" className="block">
+        {location.text && <span className="block">{location.text}</span>}
+        {location.mapUrl && <a className="btn-outline btn-sm mt-3" href={location.mapUrl} target="_blank" rel="noopener noreferrer">View on Map</a>}
+      </span>
+    )]);
+  }
   if (c?.hours) rows.push(['Hours', <span key="h" className="whitespace-pre-line">{c.hours}</span>]);
   const map = c?.map_embed_url && /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(c.map_embed_url) ? c.map_embed_url : null;
   return (

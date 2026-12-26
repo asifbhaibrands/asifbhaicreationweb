@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SmartImage } from '@/components/ui/smart-image';
 import { NewsletterForm } from './newsletter-form';
+import { boutiqueLocation } from '@/lib/location';
 import type { BusinessSettings } from '@/lib/types';
 
 const SOCIAL: { key: 'instagram' | 'facebook' | 'tiktok' | 'pinterest' | 'youtube'; label: string }[] = [
@@ -19,7 +20,7 @@ export function SiteFooter({ s, tagline, newsletterEnabled, newsletterHeadline, 
     ['Shipping', 'shipping', s.policies.shipping], ['Returns', 'returns', s.policies.returns], ['Refunds', 'refunds', s.policies.refunds],
     ['Privacy', 'privacy', s.policies.privacy], ['Terms', 'terms', s.policies.terms],
   ] as const;
-  const addr = [s.address.address_line, s.address.city, s.address.province, s.address.postal_code, s.address.country].filter(Boolean).join(', ');
+  const location = boutiqueLocation(s.address);
   return (
     <footer className="mt-24 border-t border-stone-200 bg-paper">
       {newsletterEnabled && (
@@ -60,7 +61,8 @@ export function SiteFooter({ s, tagline, newsletterEnabled, newsletterHeadline, 
         <div>
           <p className="eyebrow mb-4 !text-ink">Visit & follow</p>
           <address className="space-y-1.5 text-sm not-italic text-stone-600">
-            {addr && <p>{addr}</p>}
+            {location.text && <p>{location.text}</p>}
+            {location.mapUrl && <p><a className="link-underline" href={location.mapUrl} target="_blank" rel="noopener noreferrer">View on Map</a></p>}
             {s.general.phone && <p><a className="hover:text-ink" href={`tel:${s.general.phone.replace(/\s/g, '')}`}>{s.general.phone}</a></p>}
             {s.general.email && <p><a className="hover:text-ink" href={`mailto:${s.general.email}`}>{s.general.email}</a></p>}
           </address>

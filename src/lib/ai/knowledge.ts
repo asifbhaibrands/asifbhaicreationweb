@@ -1,6 +1,8 @@
 import 'server-only';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 import { rateLimit } from '@/lib/rate-limit';
+import { boutiqueLocation } from '@/lib/location';
+import type { BusinessSettings } from '@/lib/types';
 import type { ChatbotSettings } from '@/lib/chat/types';
 
 const STOP = new Set(['the', 'and', 'for', 'you', 'your', 'have', 'has', 'with', 'this', 'that', 'what', 'which', 'does', 'are', 'can', 'any', 'how', 'much', 'many', 'there', 'about', 'tell', 'show', 'please', 'want', 'need', 'like', 'looking', 'size', 'sizes', 'colour', 'colours', 'color', 'colors', 'price', 'available', 'stock', 'something', 'one', 'some', 'hai', 'kya', 'mein', 'main', 'mujhe', 'aap', 'koi', 'ke', 'ki', 'ka', 'ko', 'se', 'ye', 'yeh', 'woh', 'liye']);
@@ -57,7 +59,7 @@ export async function buildKnowledge(inp: KnowledgeInput): Promise<{ text: strin
 
   const { data: bs } = await db.from('business_settings').select('general,address,store,policies').eq('id', true).maybeSingle();
   const general = (bs?.general ?? {}) as Record<string, string>;
-  const address = (bs?.address ?? {}) as Record<string, string>;
+  const location = boutiqueLocation((bs?.address ?? {}) as BusinessSettings['address']);
   const store = (bs?.store ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const policies = (bs?.policies ?? {}) as Record<string, string>;
   const cur = String(store.currency || 'PKR');
@@ -65,7 +67,7 @@ export async function buildKnowledge(inp: KnowledgeInput): Promise<{ text: strin
   parts.push(`BUSINESS: ${clip(general.business_name || general.boutique_name || 'the boutique', 100)}${general.description ? ` - ${clip(general.description, 300)}` : ''}. Currency: ${cur}.`);
   if (src.contact) {
     const c = [general.phone && `phone ${general.phone}`, general.whatsapp && `WhatsApp ${general.whatsapp}`, general.email && `email ${general.email}`,
-      [address.address_line, address.city, address.province, address.country].filter(Boolean).join(', ') && `address ${[address.address_line, address.city, address.province, address.country].filter(Boolean).join(', ')}`].filter(Boolean);
+      location.text && `address ${location.text}`, location.mapUrl && `map ${location.mapUrl}`].filter(Boolean);
     parts.push(`CONTACT: ${c.length ? c.map((x) => clip(x, 200)).join('; ') : 'not published yet (offer a person instead)'}`);
   }
   if (src.policies) {

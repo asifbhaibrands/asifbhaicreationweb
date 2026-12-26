@@ -32,7 +32,7 @@ export default async function BannersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Homepage banners" description="Hero images and promotional blocks shown on the homepage." actions={!showForm ? <Link href="/admin/banners?edit=new" className="btn-primary">Add banner</Link> : undefined} />
+      <PageHeader title="Homepage banners" description="Hero text and promotional blocks shown on the homepage." actions={!showForm ? <Link href="/admin/banners?edit=new" className="btn-primary">Add banner</Link> : undefined} />
       {showForm && <BannerFormClient key={editing?.id ?? 'new'} initial={initial} />}
       <div className="admin-card overflow-hidden">
         {list.length === 0 ? <EmptyState title="No banners yet" body="Add a hero banner to feature a collection or campaign on the homepage." action={<Link href="/admin/banners?edit=new" className="btn-primary">Add banner</Link>} /> : (
@@ -42,7 +42,7 @@ export default async function BannersPage({ searchParams }: { searchParams: Prom
               const expired = b.ends_at && Date.parse(b.ends_at) < now;
               return (
                 <li key={b.id} className="flex flex-wrap items-center gap-3 p-4">
-                  <span className="relative h-14 w-24 shrink-0 overflow-hidden bg-stone-100"><SmartImage src={b.image_url} alt={b.image_alt ?? b.title ?? 'Banner'} fill sizes="96px" className="object-cover" /></span>
+                  <span className={`relative h-14 w-24 shrink-0 overflow-hidden ${b.placement === 'hero' ? 'bg-black' : 'bg-stone-100'}`}>{b.placement !== 'hero' && <SmartImage src={b.image_url} alt={b.image_alt ?? b.title ?? 'Banner'} fill sizes="96px" className="object-cover" />}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{b.title || '(no title)'}</p>
                     <p className="truncate text-xs text-stone-500">{PLACEMENT_LABELS[b.placement as keyof typeof PLACEMENT_LABELS]} · order {b.sort_order}{b.starts_at ? ` · from ${formatDateTime(b.starts_at)}` : ''}{b.ends_at ? ` · until ${formatDateTime(b.ends_at)}` : ''}</p>

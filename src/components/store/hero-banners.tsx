@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { BannerPicture } from './banner-picture';
 import type { Banner } from '@/lib/types';
 
-type Slide = Pick<Banner, 'id' | 'eyebrow' | 'title' | 'subtitle' | 'cta_label' | 'cta_url' | 'image_url' | 'mobile_image_url' | 'image_alt' | 'text_theme'>;
+export type HeroSlide = Pick<Banner, 'id' | 'eyebrow' | 'title' | 'subtitle' | 'cta_label' | 'cta_url'>;
 
-/** Full-bleed hero. Only the FIRST slide is eager/high priority (LCP); others load lazily. Cross-fades if several banners exist. */
-export function HeroBanners({ slides }: { slides: Slide[] }) {
+const BUTTON = 'btn w-full focus-visible:outline-paper sm:w-auto sm:min-w-[13rem]';
+
+/** Typographic hero on solid black (no imagery). Cross-fades if several hero banners exist. */
+export function HeroBanners({ slides, secondary }: { slides: HeroSlide[]; secondary?: { label: string; href: string } }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -15,32 +16,36 @@ export function HeroBanners({ slides }: { slides: Slide[] }) {
     const t = setInterval(() => setI((n) => (n + 1) % slides.length), 6500);
     return () => clearInterval(t);
   }, [slides.length, paused]);
+  const active = i < slides.length ? i : 0;
 
   return (
-    <section aria-roledescription="carousel" aria-label="Featured" className="relative aspect-[4/5] w-full overflow-hidden bg-stone-100 sm:aspect-[16/10] lg:aspect-[16/8]"
+    <section aria-roledescription={slides.length > 1 ? 'carousel' : undefined} aria-label="Featured" className="relative w-full bg-black text-paper"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      {slides.map((s, idx) => {
-        const dark = s.text_theme === 'dark';
-        return (
-          <div key={s.id} className={`absolute inset-0 transition-opacity duration-1000 ${idx === i ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden={idx !== i}>
-            {s.image_url && <BannerPicture src={s.image_url} mobileSrc={s.mobile_image_url} alt={s.image_alt || s.title || ''} priority={idx === 0} />}
-            <div className={`absolute inset-0 ${dark ? 'bg-gradient-to-t from-paper/40 to-transparent' : 'bg-gradient-to-t from-ink/50 via-ink/10 to-transparent'}`} />
-            <div className={`container-page absolute inset-x-0 bottom-0 pb-10 sm:pb-16 ${dark ? 'text-ink' : 'text-paper'}`}>
-              {s.eyebrow && <p className="text-[11px] uppercase tracking-widest2 opacity-90">{s.eyebrow}</p>}
-              {s.title && (idx === 0 ? <h1 className="mt-2 max-w-3xl font-display text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{s.title}</h1> : <h2 className="mt-2 max-w-3xl font-display text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{s.title}</h2>)}
-              {s.subtitle && <p className="mt-3 max-w-md text-sm opacity-90 sm:text-base">{s.subtitle}</p>}
-              {s.cta_label && s.cta_url && (
-                <Link href={s.cta_url} tabIndex={idx === i ? 0 : -1} className={`mt-6 inline-block border-b pb-1 text-[12px] uppercase tracking-widest2 transition hover:opacity-60 ${dark ? 'border-ink' : 'border-paper'}`}>{s.cta_label}</Link>
+      {/* slides share one grid cell, so the section is as tall as the longest one and nothing is clipped */}
+      <div className="grid min-h-[30rem] sm:min-h-[34rem] lg:min-h-[min(72vh,44rem)]">
+        {slides.map((s, idx) => {
+          const Title = idx === 0 ? 'h1' : 'h2';
+          const on = idx === active;
+          return (
+            <div key={s.id} inert={!on} className={`container-page flex flex-col items-center justify-center py-20 text-center transition-opacity duration-1000 [grid-area:1/1] ${on ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+              {s.eyebrow && <p className="mb-5 text-[11px] uppercase tracking-widest2 text-stone-300">{s.eyebrow}</p>}
+              {s.title && <Title className="max-w-4xl text-balance font-display text-[2.6rem] leading-[1.08] sm:text-6xl lg:text-7xl">{s.title}</Title>}
+              {s.subtitle && <p className="mt-6 max-w-md text-balance text-sm leading-relaxed text-stone-300 sm:text-base">{s.subtitle}</p>}
+              {((s.cta_label && s.cta_url) || secondary) && (
+                <div className="mt-10 flex w-full max-w-xs flex-col items-center justify-center gap-3 sm:max-w-none sm:flex-row">
+                  {s.cta_label && s.cta_url && <Link href={s.cta_url} className={`${BUTTON} border-paper bg-paper text-ink hover:bg-transparent hover:text-paper`}>{s.cta_label}</Link>}
+                  {secondary && <Link href={secondary.href} className={`${BUTTON} border-stone-500 text-paper hover:border-paper`}>{secondary.label}</Link>}
+                </div>
               )}
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
       {slides.length > 1 && (
-        <div className="container-page absolute inset-x-0 bottom-4 flex justify-end gap-2 sm:bottom-6">
+        <div className="absolute inset-x-0 bottom-6 flex justify-center gap-2">
           {slides.map((s, idx) => (
-            <button key={s.id} onClick={() => setI(idx)} aria-label={`Show slide ${idx + 1}`} aria-current={idx === i}
-              className={`h-[3px] w-8 transition ${idx === i ? 'bg-paper' : 'bg-paper/40'}`} />
+            <button key={s.id} onClick={() => setI(idx)} aria-label={`Show slide ${idx + 1}`} aria-current={idx === active}
+              className="py-3 focus-visible:outline-paper"><span className={`block h-px w-8 ${idx === active ? 'bg-paper' : 'bg-paper/30'}`} /></button>
           ))}
         </div>
       )}

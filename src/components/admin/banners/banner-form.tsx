@@ -60,9 +60,9 @@ export function BannerForm({ initial }: { initial: BannerFormData | null }) {
             {Object.entries(PLACEMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         </Field>
-        <Field label="Text colour" htmlFor="b-th" hint="Light text suits dark images" error={errors.text_theme}>
+        {f.placement !== 'hero' && <Field label="Text colour" htmlFor="b-th" hint="Light text suits dark images" error={errors.text_theme}>
           <Select id="b-th" value={f.text_theme} onChange={(e) => set('text_theme', e.target.value as 'light' | 'dark')}><option value="light">Light text</option><option value="dark">Dark text</option></Select>
-        </Field>
+        </Field>}
         <Field label="Sort order" htmlFor="b-so" hint="Lower numbers first"><Input id="b-so" type="number" value={f.sort_order} onChange={(e) => set('sort_order', Number(e.target.value))} /></Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -74,13 +74,15 @@ export function BannerForm({ initial }: { initial: BannerFormData | null }) {
         <Field label="Button label" htmlFor="b-cl" error={errors.cta_label}><Input id="b-cl" maxLength={40} value={f.cta_label} onChange={(e) => set('cta_label', e.target.value)} /></Field>
         <Field label="Button link" htmlFor="b-cu" hint="A path such as /shop or a full https:// link" error={errors.cta_url}><Input id="b-cu" value={f.cta_url} onChange={(e) => set('cta_url', e.target.value)} /></Field>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      {f.placement === 'hero' ? (
+        <p className="text-sm text-stone-500">The hero shows text on a solid black background. Images are not used.</p>
+      ) : <div className="grid gap-6 lg:grid-cols-2">
         <div>
           <ImageUploader folder="banners" label="Desktop image (landscape)" value={f.image} onChange={(v) => set('image', v)} aspect="aspect-[16/9]" />
           {errors.image && <p className="field-error">{errors.image[0]}</p>}
         </div>
         <ImageUploader folder="banners" label="Mobile image (portrait, optional)" value={f.mobile_image} onChange={(v) => set('mobile_image', v)} aspect="aspect-[3/4]" withAlt={false} />
-      </div>
+      </div>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Show from (optional)" htmlFor="b-sa" error={errors.starts_at}><Input id="b-sa" type="datetime-local" value={f.starts_at} onChange={(e) => set('starts_at', e.target.value)} /></Field>
         <Field label="Hide after (optional)" htmlFor="b-ea" error={errors.ends_at}><Input id="b-ea" type="datetime-local" value={f.ends_at} onChange={(e) => set('ends_at', e.target.value)} /></Field>

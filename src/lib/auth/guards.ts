@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createSupabaseServer } from '@/lib/supabase/server';
-import { createSupabaseAdmin } from '@/lib/supabase/admin';
+import { createSupabaseAdmin, serviceKeyReport } from '@/lib/supabase/admin';
 import { PERMISSIONS, isPermission, type Permission } from './permissions';
 
 export type AppRole = 'owner' | 'staff' | 'customer';
@@ -16,6 +16,8 @@ export interface AuthContext {
   /** effective permissions computed IN THE DATABASE (role + extras - denied). Owner has all. */
   permissions: Permission[];
   staffRoleName: string | null;
+  /** how the role was decided. 'lookup_failed' means we could not find out, which is not the same as 'none' */
+  roleStatus: 'active' | 'inactive' | 'none' | 'lookup_failed';
 }
 
 export class AuthError extends Error {
@@ -36,11 +38,16 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
   if (!user) return null;
 
   const admin = createSupabaseAdmin();
-  const { data: ur } = await admin
+  const { data: ur, error: roleError } = await admin
     .from('user_roles')
     .select('role, is_active, staff_roles(name)')
     .eq('user_id', user.id)
     .maybeSingle();
+
+  // Fail closed (the user stays a 'customer'), but never silently.
+  if (roleError) console.error('[auth] user_roles lookup failed', { code: roleError.code, message: roleError.message, hint: roleError.hint });
+  const roleStatus: AuthContext['roleStatus'] =
+    roleError || serviceKeyReport().problem ? 'lookup_failed' : !ur ? 'none' : ur.is_active ? 'active' : 'inactive';
 
   let role: AppRole = 'customer';
   let permissions: Permission[] = [];
@@ -48,7 +55,8 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
 
   if (ur?.is_active) {
     role = ur.role as AppRole;
-    const { data: perms } = await admin.rpc('effective_permissions', { p_user: user.id });
+    const { data: perms, error: permError } = await admin.rpc('effective_permissions', { p_user: user.id });
+    if (permError) console.error('[auth] effective_permissions failed', { code: permError.code, message: permError.message });
     permissions = ((perms as string[] | null) ?? []).filter(isPermission);
     const sr = ur.staff_roles as unknown as { name: string } | { name: string }[] | null;
     staffRoleName = role === 'owner' ? 'Owner' : Array.isArray(sr) ? sr[0]?.name ?? null : sr?.name ?? null;
@@ -64,6 +72,7 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
     role,
     permissions: role === 'owner' ? [...PERMISSIONS] : permissions,
     staffRoleName,
+    roleStatus,
   };
 });
 
