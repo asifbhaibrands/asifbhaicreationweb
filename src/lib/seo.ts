@@ -4,7 +4,11 @@ import { siteUrl } from '@/lib/env';
 import { getSettings } from '@/lib/settings';
 import { optimizeImage } from '@/lib/image';
 
-export const absoluteUrl = (path = '/') => `${siteUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+/** Full http(s) URLs (e.g. Cloudinary images) pass through unchanged; site paths are prefixed with the site URL. */
+export const absoluteUrl = (path = '/') => {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${siteUrl()}${path.startsWith('/') ? path : `/${path}`}`;
+};
 
 interface BuildMetaInput {
   title?: string | null;

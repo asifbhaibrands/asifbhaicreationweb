@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getSettings, getContent } from '@/lib/settings';
-import { getBanners, getCategories, getCollections, getHomeProducts } from '@/lib/data/catalog';
+import { getBanners, getCategories, getCollections, getHomeProducts, listProducts } from '@/lib/data/catalog';
 import { buildMetadata } from '@/lib/seo';
 import { HeroBanners } from '@/components/store/hero-banners';
 import { Section } from '@/components/store/section';
@@ -11,9 +11,22 @@ import { NewsletterForm } from '@/components/store/newsletter-form';
 
 export const revalidate = 60;
 
+// Used only while the owner has not written their own text in Admin.
+const SEEDED_DESCRIPTION = 'Considered clothing for women, from everyday pieces to bridal commissions.';
+const HOME_DESCRIPTION = 'Pakistani women\u2019s clothing from Asif Bhai Creation, from everyday pieces to bridal commissions. Shop the boutique online.';
+const defaultAbout = (brand: string) => [
+  `${brand} is a boutique for Pakistani women\u2019s clothing, with pieces ranging from everyday wear to bridal commissions.`,
+  'Browse the shop to see what is currently available. Each product has its own page with its price and options, so you can choose a piece and add it to your bag online.',
+  'For a question about sizing, an existing order or a bridal commission, contact the boutique before you buy.',
+].join('\n\n');
+
 export async function generateMetadata() {
   const s = await getSettings();
-  return buildMetadata({ title: s.seo.default_title, description: s.seo.default_description, path: '/' });
+  const custom = s.seo.default_description?.trim();
+  const description = custom && custom !== SEEDED_DESCRIPTION ? custom : HOME_DESCRIPTION;
+  const meta = await buildMetadata({ title: s.seo.default_title, description, path: '/' });
+  // absolute: the root layout's "%s | Asif Bhai Creation" template would repeat the brand name
+  return { ...meta, title: { absolute: s.seo.default_title } };
 }
 
 interface HomeSections {
@@ -22,13 +35,22 @@ interface HomeSections {
 }
 
 export default async function HomePage() {
-  const [s, heroes, promos, editorials, categories, collections, newIn, best, sec, newsletter] = await Promise.all([
-    getSettings(), getBanners('hero'), getBanners('promo'), getBanners('editorial'), getCategories(), getCollections({ featured: true }),
-    getHomeProducts('new', 8), getHomeProducts('best', 4), getContent<HomeSections>('home.sections'), getContent<{ enabled?: boolean; headline?: string; body?: string }>('newsletter'),
+  const [s, heroes, promos, editorials, categories, allCollections, newIn, bestAll, sec, newsletter] = await Promise.all([
+    getSettings(), getBanners('hero'), getBanners('promo'), getBanners('editorial'), getCategories(), getCollections(),
+    getHomeProducts('new', 8), getHomeProducts('best', 12), getContent<HomeSections>('home.sections'), getContent<{ enabled?: boolean; headline?: string; body?: string }>('newsletter'),
   ]);
   const money = { currency: s.store.currency, locale: s.store.currency_locale, display: s.store.currency_display };
   const brand = s.general.business_name;
   const topCats = categories.filter((c) => !c.parent_id);
+  // featured collections first choice; if none is marked featured, show the visible ones
+  const featured = allCollections.filter((c) => c.is_featured);
+  const collections = featured.length ? featured : allCollections;
+  // a product already listed under New Arrivals is not repeated under Best Sellers
+  const newIds = new Set(newIn.map((p) => p.id));
+  const best = bestAll.filter((p) => !newIds.has(p.id)).slice(0, 4);
+  // nothing flagged new or best seller: show the latest published products instead of none
+  const latest = newIn.length || best.length ? [] : (await listProducts({ pageSize: 8 })).products;
+  const hasEditorial = editorials.length > 0 || !!sec?.editorial_body;
   // text fields only: banner images are deliberately never sent to the hero
   const heroSlides = heroes.filter((h) => h.title).map(({ id, eyebrow, title, subtitle, cta_label, cta_url }) => ({ id, eyebrow, title, subtitle, cta_label, cta_url }));
   const social = [['Instagram', s.social.instagram], ['Facebook', s.social.facebook], ['TikTok', s.social.tiktok], ['Pinterest', s.social.pinterest], ['YouTube', s.social.youtube]].filter(([, u]) => u);
@@ -40,7 +62,7 @@ export default async function HomePage() {
       ) : (
         // Brand fallback shown until the owner adds hero text in Admin > Banners
         <HeroBanners
-          slides={[{ id: 'brand', eyebrow: null, title: brand, subtitle: s.general.description || null, cta_label: 'Shop now', cta_url: '/shop' }]}
+          slides={[{ id: 'brand', eyebrow: null, title: `Women\u2019s clothing by ${brand}`, subtitle: s.general.description || null, cta_label: 'Shop now', cta_url: '/shop' }]}
           secondary={{ label: 'View collections', href: '/collections' }}
         />
       )}
@@ -109,7 +131,28 @@ export default async function HomePage() {
         </Section>
       )}
 
-      {(editorials.length > 0 || sec?.editorial_body) && (
+      {latest.length > 0 && (
+        <Section title="Shop the collection" href="/shop">
+          <ProductGrid products={latest} money={money} />
+        </Section>
+      )}
+
+      {!hasEditorial && (
+        <section className="container-page mt-16 sm:mt-24" aria-label="About the boutique">
+          <div className="md:mx-auto md:max-w-2xl md:text-center">
+            <p className="eyebrow">Our boutique</p>
+            <h2 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">About {brand}</h2>
+            <p className="mt-5 whitespace-pre-line text-stone-600">{defaultAbout(brand)}</p>
+            <div className="mt-8 flex flex-wrap gap-3 md:justify-center">
+              <Link href="/shop" className="btn-outline">Shop all pieces</Link>
+              <Link href="/contact" className="btn-outline">Contact the boutique</Link>
+              <Link href="/about" className="btn-outline">About us</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {hasEditorial && (
         <section className="container-page mt-16 sm:mt-24" aria-label="Editorial">
           <div className="grid items-center gap-8 md:grid-cols-2 lg:gap-16">
             {editorials[0]?.image_url && (
@@ -146,7 +189,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {!newIn.length && !best.length && !topCats.length && (
+      {!newIn.length && !best.length && !latest.length && !topCats.length && (
         <section className="container-page mt-16 text-center">
           <p className="font-display text-2xl">Our collection is being prepared.</p>
           <p className="mt-2 text-sm text-stone-500">Please check back soon.</p>

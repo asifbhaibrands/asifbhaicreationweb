@@ -8,11 +8,19 @@ import { siteUrl } from '@/lib/env';
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const display = Bodoni_Moda({ subsets: ['latin'], variable: '--font-display', display: 'swap', weight: ['400', '500'], style: ['normal', 'italic'] });
 
+/** Accepts the bare token, or recovers it if the whole <meta> tag was pasted into the variable. */
+function verificationToken(value = process.env.GOOGLE_SITE_VERIFICATION) {
+  const raw = value?.trim() ?? '';
+  const token = raw.match(/content\s*=\s*["']([^"']+)["']/i)?.[1]?.trim() ?? raw;
+  return /^[A-Za-z0-9_-]+$/.test(token) ? token : undefined;
+}
+const googleToken = verificationToken();
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: 'Asif Bhai Creation', template: '%s | Asif Bhai Creation' },
   description: 'Considered clothing for women, from everyday pieces to bridal commissions.',
-  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  verification: googleToken ? { google: googleToken } : undefined,
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
